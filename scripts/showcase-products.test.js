@@ -35,6 +35,10 @@ test('generated pages accept supported products and reject executable MDX', () =
     assert.doesNotMatch(source, /<script|javascript:|data:|vbscript:/i);
     const accepted = validate();
     assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+
+    fs.writeFileSync(file, source.replaceAll('\n', '\r\n'));
+    const windowsLineEndings = validate();
+    assert.equal(windowsLineEndings.status, 0, windowsLineEndings.stdout + windowsLineEndings.stderr);
     for (const product of ['sonar-api', 'unknown-api']) {
       fs.writeFileSync(file, source.replace('[decisions-api]', `[${product}]`));
       const rejected = validate();
