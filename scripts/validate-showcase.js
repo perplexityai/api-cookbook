@@ -58,7 +58,7 @@ function validateFile(file) {
   const slug = path.basename(file, '.mdx');
   if (!SLUG.test(slug)) errors.push(`filename must be lowercase letters, digits, and hyphens: ${slug}.mdx`);
 
-  const src = fs.readFileSync(file, 'utf8');
+  const src = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const { fm, body } = parseFrontmatter(src, errors);
 
   const allowedKeys = new Set(['title', 'description', 'keywords', 'products', 'categories']);
