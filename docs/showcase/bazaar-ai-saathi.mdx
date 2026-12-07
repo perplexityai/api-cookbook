@@ -1,0 +1,42 @@
+---
+title: BazaarAISaathi
+description: A Streamlit app that gives Indian retail investors web-grounded stock research, portfolio review and FIRE planning on the Perplexity Agent API.
+keywords: [india, stocks, portfolio, fire-planning, streamlit, market-research, finance]
+products: [agent-api]
+categories: [finance, deep-research]
+---
+
+![BazaarAISaathi Market Indicators page showing a live Indian market snapshot](/static/showcase/bazaar-ai-saathi/market-indicators.png)
+
+**BazaarAISaathi** is an open-source Streamlit app for Indian retail investors. It combines NSE and BSE listings with Perplexity-powered research: a daily market snapshot, five-step techno-fundamental reports per company, deep-research prompt templates, a tip tester that reads screenshots with OCR, stock-by-stock portfolio recommendations, and a FIRE (financial independence, retire early) planner.
+
+## How it uses the Perplexity API
+
+Every AI feature goes through one helper that calls the Agent API (`POST /v1/agent`) with the built-in `web_search` tool, so answers come back with live Indian market data and source links. The app started on Sonar chat completions and was moved to the Agent API after Sonar support ended on September 27, 2026.
+
+```python
+payload = {
+    "effort": "fast",  # "low" for the multi-step Techno-Fund and real-time analysis
+    "instructions": system_prompt,
+    "input": prompt,
+    "tools": [{"type": "web_search", "user_location": {"country": "IN"}}],
+}
+requests.post("https://api.perplexity.ai/v1/agent", json=payload, headers=headers, timeout=180)
+```
+
+The helper reads the answer from the `message` item in `output` and collects the URLs from the `search_results` item, so each page can show the sources next to the text. The old `sonar` and `sonar-pro` calls map to the `fast` effort level and `sonar-reasoning-pro` maps to `low`. The portfolio page runs one call per holding, four at a time. The test suite mocks the HTTP layer for offline runs and has one live test that calls every module with a real key.
+
+## Demo
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/5t2ldWS3SJ8" title="BazaarAISaathi demo" frameBorder="0" allowFullScreen></iframe>
+
+The video was recorded before the Agent API migration; the UI is the same.
+
+## Try it
+
+- [Repository](https://github.com/mahanteshimath/BazaarAISaathi)
+- [Demo video on YouTube](https://youtu.be/5t2ldWS3SJ8)
+
+## Built by
+
+Mahantesh Hiremath ([LinkedIn](https://www.linkedin.com/in/mahantesh-hiremath/)).
