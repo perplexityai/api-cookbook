@@ -26,10 +26,16 @@ requests.post("https://api.perplexity.ai/v1/agent", json=payload, headers=header
 
 The helper reads the answer from the `message` item in `output` and collects the URLs from the `search_results` item, so each page can show the sources next to the text. The old `sonar` and `sonar-pro` calls map to the `fast` effort level and `sonar-reasoning-pro` maps to `low`. The portfolio page runs one call per holding, four at a time. The test suite mocks the HTTP layer for offline runs and has one live test that calls every module with a real key.
 
+## Demo
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/5t2ldWS3SJ8" title="BazaarAISaathi demo" frameBorder="0" allowFullScreen></iframe>
+
+The video was recorded before the Agent API migration; the UI is the same.
+
 ## Try it
 
 - [Repository](https://github.com/mahanteshimath/BazaarAISaathi)
-- [Demo video](https://youtu.be/5t2ldWS3SJ8) (recorded before the Agent API migration; the UI is the same)
+- [Demo video on YouTube](https://youtu.be/5t2ldWS3SJ8)
 
 ## Built by
 
