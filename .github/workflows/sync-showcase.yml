@@ -39,6 +39,8 @@ env:
 
 jobs:
   sync:
+    # A manual run can start from any branch. Only main is published.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout api-cookbook
@@ -46,6 +48,9 @@ jobs:
         with:
           path: cookbook
           persist-credentials: false
+          # prepare-docs-showcase.js reads the date each page was added from
+          # git history. A shallow clone has no commit for older pages.
+          fetch-depth: 0
 
       - name: Skip when there is nothing to sync
         id: content
@@ -66,7 +71,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Checkout api-docs (full history)
+      - name: Checkout api-docs
         if: steps.content.outputs.count != '0'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -74,9 +79,6 @@ jobs:
           token: ${{ steps.app.outputs.token }}
           path: docs
           ref: main
-          # generate-cookbook-data derives dates with `git log --follow`.
-          # A shallow clone produces wrong dates and the docs CI check fails.
-          fetch-depth: 0
 
       - name: Setup pnpm
         if: steps.content.outputs.count != '0'
@@ -97,13 +99,11 @@ jobs:
         id: copy
         run: |
           set -euo pipefail
-          mkdir -p docs/docs/cookbook/showcase
-          cp cookbook/docs/showcase/*.mdx docs/docs/cookbook/showcase/
-          if [ -d cookbook/static/showcase ]; then
-            mkdir -p docs/docs/cookbook/static/showcase
-            cp -R cookbook/static/showcase/. docs/docs/cookbook/static/showcase/
-            rm -f docs/docs/cookbook/static/showcase/.gitkeep
-          fi
+          # Validates every page and image again, then writes the pages with
+          # the `published` field the docs generator requires and copies the
+          # images. Nothing else under static/showcase reaches the docs repo.
+          npm ci --ignore-scripts --prefix cookbook
+          node cookbook/scripts/prepare-docs-showcase.js cookbook docs
           cd docs
           git config user.name "perplexity-docs-sync[bot]"
           git config user.email "docs-sync@perplexity.ai"
@@ -116,8 +116,6 @@ jobs:
             exit 0
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
-          # Commit content first. generate-cookbook-data reads dates from git,
-          # and returns null for files that are not yet committed.
           git commit -m "Sync community showcase from perplexityai/api-cookbook@${GITHUB_SHA::7}
 
           Source: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}"
@@ -130,7 +128,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run sync-cookbook
           pnpm run check-cookbook-data
-          git add config/navigation.json snippets/cookbookData.jsx
+          git add config/navigation.json snippets/CookbookGallery.jsx snippets/cookbookRecipeList.mdx
           if ! git diff --staged --quiet; then
             git commit -m "Regenerate cookbook nav and gallery data"
           fi
@@ -138,7 +136,12 @@ jobs:
       - name: Push sync branch
         if: steps.copy.outputs.changed == 'true'
         working-directory: docs
-        run: git push --force-with-lease origin "$SYNC_BRANCH"
+        run: |
+          set -euo pipefail
+          # The checkout has main only, so name the commit the lease expects.
+          # A bare --force-with-lease rejects the push when the branch exists.
+          remote_sha=$(git ls-remote origin "refs/heads/$SYNC_BRANCH" | cut -f1)
+          git push --force-with-lease="refs/heads/$SYNC_BRANCH:$remote_sha" origin "$SYNC_BRANCH"
 
       - name: Open or refresh draft PR
         if: steps.copy.outputs.changed == 'true' && !inputs.dry_run
@@ -151,7 +154,7 @@ jobs:
 
           Source commit: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
 
-          Add-only sync: files were created or overwritten, none deleted. Merge with **rebase**, not squash, so the gallery date (git author date) survives and \`check-cookbook-data\` stays green on main.
+          Add-only sync: files were created or overwritten, none deleted. The gallery date is the \`published\` field in each page, set to the date the page merged in api-cookbook.
 
           Do not edit these files here; edit them in api-cookbook and the next sync will carry the change."
           existing=$(gh pr list --repo "$DOCS_REPO" --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number // empty')

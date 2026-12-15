@@ -4,6 +4,10 @@ name: Showcase issue to PR
 # project" issue. This job turns the form into docs/showcase/<slug>.mdx,
 # validates it, and opens a PR that closes the issue.
 #
+# Only "showcase-approved" is required. An issue can arrive without the
+# form's "showcase-submission" label, and only a user with triage access can
+# apply "showcase-approved".
+#
 # Runs in the base repo on a label event, never on untrusted PR code. The
 # issue body is treated as data: scripts/showcase-from-issue.js strips HTML,
 # JSX, imports, and code before anything is written.
@@ -23,7 +27,7 @@ concurrency:
 
 jobs:
   create-pr:
-    if: github.event.label.name == 'showcase-approved' && contains(github.event.issue.labels.*.name, 'showcase-submission')
+    if: github.event.label.name == 'showcase-approved'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -85,7 +89,10 @@ jobs:
           git commit -m "Add showcase: ${SLUG}
 
           Generated from issue #${ISSUE} submitted by @${AUTHOR}."
-          git push --force-with-lease origin "$branch"
+          # The checkout has main only, so name the commit the lease expects.
+          # A bare --force-with-lease rejects the push when the branch exists.
+          remote_sha=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+          git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "$branch"
 
           if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -q '^0$'; then
             gh pr create --draft --base main --head "$branch" \
