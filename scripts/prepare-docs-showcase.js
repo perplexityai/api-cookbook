@@ -46,14 +46,15 @@ function addedAt(file) {
   return date;
 }
 
-function prepare(file) {
+function prepare(file, offsets) {
   const { fm, body } = parseFrontmatter(fs.readFileSync(file, 'utf8'), []);
   const frontmatter = Object.entries({ ...fm, published: addedAt(file) }).map(([key, value]) => (
     `${key}: ${Array.isArray(value) ? `[${value.map((item) => JSON.stringify(item)).join(', ')}]` : JSON.stringify(value)}`
   ));
-  const rewritten = body
-    .replace(/(!\[[^\]]*\]\()\/static\/showcase\//g, '$1/docs/cookbook/static/showcase/')
-    .replace(/(<img\b[^>]*\bsrc\s*=\s*["'])\/static\/showcase\//gi, '$1/docs/cookbook/static/showcase/');
+  let rewritten = body;
+  for (const i of offsets.sort((a, b) => b - a)) {
+    rewritten = rewritten.slice(0, i) + '/docs/cookbook' + rewritten.slice(i);
+  }
   return `---\n${frontmatter.join('\n')}\n---\n${rewritten}`;
 }
 
@@ -71,13 +72,15 @@ const sourceDir = path.join('docs', 'showcase');
 const pages = fs.existsSync(sourceDir) ? fs.readdirSync(sourceDir).filter((name) => name.endsWith('.mdx')).sort() : [];
 
 const errors = validateStatic();
+const imageOffsets = new Map();
 for (const name of pages) {
   const file = path.join(sourceDir, name);
-  errors.push(...validateFile(file).map((error) => `${file}: ${error}`));
+  imageOffsets.set(name, []);
+  errors.push(...validateFile(file, imageOffsets.get(name)).map((error) => `${file}: ${error}`));
 }
 if (errors.length) fail(errors);
 
-const prepared = pages.map((name) => [name, prepare(path.join(sourceDir, name))]);
+const prepared = pages.map((name) => [name, prepare(path.join(sourceDir, name), imageOffsets.get(name))]);
 
 const targetDir = path.join(docsRoot, 'docs', 'cookbook', 'showcase');
 fs.mkdirSync(targetDir, { recursive: true });

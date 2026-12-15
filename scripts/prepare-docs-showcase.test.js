@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { validateFile } from './validate-showcase.js';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prepare-docs-showcase.js');
 const page = 'docs/showcase/demo.mdx';
@@ -18,6 +19,39 @@ const body = [
   '![Remote](https://example.com/static/showcase/demo/remote.png)', '',
   'This project sends each question to the Agent API and shows the answer with its sources.'.repeat(4), '',
 ];
+
+function validate(t, markdown) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-page-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'demo.mdx');
+  fs.writeFileSync(file, [...frontmatter, body[7], '', markdown].join('\n'));
+  return validateFile(file).join('\n');
+}
+
+test('uses parsed tags outside inline code', (t) => {
+  assert.match(validate(t, '```one``` <Example /> ```two```'), /tag not allowed/);
+  assert.equal(validate(t, '`<Example />`'), '');
+});
+
+test('only accepts supported frame attributes', (t) => {
+  const frame = '<iframe src="https://www.youtube.com/embed/demo"';
+  assert.equal(validate(t, frame + ' title="Demo" />'), '');
+  for (const name of ['srcdoc', 'dangerouslySetInnerHTML', 'onLoad', 'unknown']) {
+    assert.match(validate(t, frame + ' ' + name + '="example" />'), /attribute not allowed/);
+  }
+});
+
+test('requires HTTPS or an anchor for external and page links', (t) => {
+  assert.equal(validate(t, '[intro](#intro) [docs](https://example.com)'), '');
+  for (const url of ['mailto:demo', 'http&#58;//example.com']) {
+    assert.match(validate(t, '[demo](' + url + ')'), /use HTTPS/);
+    assert.match(validate(t, '[demo]: ' + url), /use HTTPS/);
+  }
+});
+
+test('keeps local images inside the project directory', (t) => {
+  assert.match(validate(t, '![demo](/static/showcase/demo/../other/demo.png)'), /inside/);
+});
 
 function git(cwd, date, ...args) {
   const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {

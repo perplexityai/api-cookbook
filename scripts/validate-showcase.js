@@ -61,8 +61,71 @@ export function parseFrontmatter(src, errors) {
   return { fm, body: src.slice(m[0].length) };
 }
 
-function stripCode(body) {
-  return body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+const FRAME_ATTRIBUTES = new Set(['src', 'title', 'width', 'height', 'frameBorder', 'allow', 'allowFullScreen', 'loading', 'referrerPolicy']);
+
+function checkBody(body, slug, errors, offsets) {
+  const prefix = '/static/showcase/' + slug + '/';
+  const root = path.resolve('static', 'showcase', slug);
+  function checkUrl(node, url, image = false) {
+    if (typeof url !== 'string' || /[\s\\\x00-\x1f]/.test(url)) {
+      errors.push('expected a URL without whitespace or backslashes');
+      return;
+    }
+    if ((/^https:\/\/[^/?#]+/.test(url) && URL.canParse(url)) || (!image && url.startsWith('#'))) return;
+    if (!url.startsWith(prefix)) {
+      errors.push('use HTTPS, a page anchor or a project image; javascript:, vbscript:, and data: URLs are not allowed');
+      return;
+    }
+    const relative = url.slice(prefix.length);
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(root + path.sep) || relative.split('/').includes('..') ||
+        !/^[\w./-]+$/.test(relative) || !IMAGE_FILE.test(file) ||
+        !fs.existsSync(file) || !fs.lstatSync(file).isFile()) {
+      errors.push('expected a local image inside ' + prefix);
+      return;
+    }
+    const start = node.position.start.offset;
+    const source = body.slice(start, node.position.end.offset);
+    const index = source.indexOf(url);
+    if (index < 0 || index !== source.lastIndexOf(url)) errors.push('use a literal, unambiguous local image path');
+    else offsets.push(start + index);
+  }
+
+  let length = body.trim().length;
+  const nodes = [createProcessor().parse(body)];
+  while (nodes.length) {
+    const node = nodes.pop();
+    if (node.type === 'code' || node.type === 'inlineCode') {
+      length -= node.position.end.offset - node.position.start.offset;
+    }
+    if (['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression'].includes(node.type)) {
+      errors.push('imports, exports, and executable expressions are not allowed');
+    }
+    if (['link', 'definition', 'image'].includes(node.type)) checkUrl(node, node.url, node.type === 'image');
+    if (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') {
+      if (!ALLOWED_TAGS.has(node.name)) errors.push('tag not allowed: ' + node.name);
+      const frame = node.name === 'iframe';
+      const seen = new Set();
+      for (const attribute of node.attributes) {
+        const { type, name, value } = attribute;
+        if (type !== 'mdxJsxAttribute' || (value !== null && typeof value !== 'string')) {
+          errors.push('executable expressions are not allowed');
+          continue;
+        }
+        if (seen.has(name) || /^(on|srcdoc$|dangerouslySetInnerHTML$|srcset$)/i.test(name) ||
+            (frame && !FRAME_ATTRIBUTES.has(name))) errors.push('attribute not allowed: ' + name);
+        seen.add(name);
+        if (frame && name === 'src') {
+          if (!YOUTUBE_EMBED.test(value)) errors.push('iframe src must be a YouTube embed URL');
+        } else if (/^(href|src|poster)$/i.test(name)) {
+          checkUrl(attribute, value, name !== 'href');
+        }
+      }
+      if ((frame || node.name === 'img') && !seen.has('src')) errors.push('missing src');
+    }
+    nodes.push(...(node.children || []));
+  }
+  if (length < 300) errors.push('body is too short; describe the project and how it uses the Perplexity API');
 }
 
 // Everything under static/showcase/ is copied into the docs repo, where build
@@ -87,7 +150,7 @@ export function validateStatic(dir = path.join('static', 'showcase')) {
   return errors;
 }
 
-export function validateFile(file) {
+export function validateFile(file, offsets = []) {
   const errors = [];
   const slug = path.basename(file, '.mdx');
   if (!SLUG.test(slug)) errors.push(`filename must be lowercase letters, digits, and hyphens: ${slug}.mdx`);
@@ -124,50 +187,11 @@ export function validateFile(file) {
     else for (const c of fm.categories) if (!ALLOWED_CATEGORIES.includes(c)) errors.push(`unknown category "${c}"; allowed: ${ALLOWED_CATEGORIES.join(', ')}`);
   }
 
-  const text = stripCode(body);
-
   try {
-    const nodes = [createProcessor().parse(body)];
-    while (nodes.length) {
-      const node = nodes.pop();
-      if (['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression', 'mdxJsxExpressionAttribute', 'mdxJsxAttributeValueExpression'].includes(node.type)) {
-        errors.push('imports, exports, and executable expressions are not allowed');
-      }
-      nodes.push(...(node.children || []), ...(node.attributes || []));
-      if (node.value && typeof node.value === 'object') nodes.push(node.value);
-    }
+    checkBody(body, slug, errors, offsets);
   } catch {
     errors.push('invalid MDX syntax');
   }
-  if (/<\s*(script|style|object|embed|form|input|link|meta|base)\b/i.test(text)) errors.push('script, style, object, embed, form, and similar tags are not allowed');
-  if (/\son[a-z]+\s*=/i.test(text)) errors.push('inline event handlers (onClick, onLoad, ...) are not allowed');
-  if (/javascript:/i.test(text) || /(\]\(|\]:|=)\s*["']?\s*(vbscript|data):/i.test(text)) errors.push('javascript:, vbscript:, and data: URLs are not allowed');
-  if (/http:\/\//.test(text)) errors.push('http:// URLs are not allowed; use https');
-
-  for (const tag of text.matchAll(/<\s*\/?\s*([A-Za-z][\w.-]*)/g)) {
-    if (!ALLOWED_TAGS.has(tag[1])) errors.push(`tag <${tag[1]}> is not allowed; allowed: ${[...ALLOWED_TAGS].join(', ')}`);
-  }
-
-  for (const iframe of text.matchAll(/<iframe\b[^>]*>/gi)) {
-    const src = iframe[0].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
-    if (!src || !YOUTUBE_EMBED.test(src[1])) errors.push(`iframe src must be a YouTube embed URL: ${src ? src[1] : '(missing src)'}`);
-  }
-
-  const imageUrls = [];
-  for (const md of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) imageUrls.push(md[1]);
-  for (const img of text.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) imageUrls.push(img[1]);
-  for (const url of imageUrls) {
-    if (url.startsWith('https://')) continue;
-    const localPrefix = `/static/showcase/${slug}/`;
-    if (url.startsWith(localPrefix)) {
-      const onDisk = path.join('static', 'showcase', slug, url.slice(localPrefix.length));
-      if (!fs.existsSync(onDisk)) errors.push(`image not found in repo: ${url}`);
-      continue;
-    }
-    errors.push(`image must be an https URL or live under ${localPrefix}: ${url}`);
-  }
-
-  if (text.trim().length < 300) errors.push('body is too short; describe the project and how it uses the Perplexity API');
 
   return [...new Set(errors)];
 }

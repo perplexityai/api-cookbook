@@ -9,6 +9,9 @@ on:
       - 'scripts/**'
       - '.github/workflows/**'
 
+permissions:
+  contents: read
+
 jobs:
   mdx-validation:
     runs-on: ubuntu-latest
@@ -51,4 +54,4 @@ jobs:
               exit 1
             fi
             echo "✅ $file - Has frontmatter"
-          done 
+          done
