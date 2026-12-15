@@ -46,7 +46,7 @@ jobs:
         run: |
           # Check that all MDX files have required frontmatter
           find docs -name "*.mdx" -type f | while read file; do
-            if ! head -n 10 "$file" | grep -q "^---$"; then
+            if ! head -n 10 "$file" | tr -d '\r' | grep -q "^---$"; then
               echo "❌ $file - Missing frontmatter (no --- markers)"
               exit 1
             fi

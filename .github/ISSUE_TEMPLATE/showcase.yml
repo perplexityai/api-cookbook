@@ -1,5 +1,5 @@
 name: Submit a showcase project
-description: Get your Agent API, Search API, Embeddings API, or Decisions API project listed in the Perplexity cookbook gallery.
+description: Get your Agent API, Search API, Context API, Monitor API, Embeddings API, or Decisions API project listed in the Perplexity cookbook gallery.
 title: "[Showcase] "
 labels: ["showcase-submission"]
 body:
@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for building with the Perplexity API. Fill this in and a maintainer will turn it into a page in the cookbook gallery. You do not need to write any MDX.
 
-        Projects must use the Agent API, Search API, Embeddings API, or Decisions API. Sonar-only projects are not accepted.
+        Projects must use the Agent API, Search API, Context API, Monitor API, Embeddings API, or Decisions API. Sonar-only projects are not accepted.
 
   - type: input
     id: name
@@ -59,6 +59,8 @@ body:
         - search-api
         - embeddings-api
         - decisions-api
+        - context-api
+        - monitor-api
     validations:
       required: true
 
@@ -74,6 +76,7 @@ body:
         - multimodal
         - rag
         - deep-research
+        - code-mode
         - structured-outputs
         - function-calling
         - streaming

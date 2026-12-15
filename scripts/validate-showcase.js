@@ -8,26 +8,38 @@
 //   - no imports, exports, scripts, styles, or event handlers
 //   - only an allowlisted set of tags; iframes only from YouTube
 //   - images over https or committed under static/showcase/<slug>/
+//   - static/showcase/ holds raster images only, as regular files
 //
 // Usage: node scripts/validate-showcase.js [files...]
 // With no arguments it validates every docs/showcase/*.mdx.
 
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { glob } from 'glob';
 import { createProcessor } from '@mdx-js/mdx';
 
-const ALLOWED_PRODUCTS = ['agent-api', 'search-api', 'embeddings-api', 'decisions-api'];
+const ALLOWED_PRODUCTS = ['agent-api', 'search-api', 'context-api', 'monitor-api', 'embeddings-api', 'decisions-api'];
 const ALLOWED_CATEGORIES = [
-  'finance', 'people', 'sandbox', 'multimodal', 'rag', 'deep-research',
+  'finance', 'people', 'sandbox', 'multimodal', 'rag', 'deep-research', 'code-mode',
   'structured-outputs', 'function-calling', 'streaming', 'memory',
   'search-filtering', 'orchestration', 'integrations', 'mcp',
 ];
 const ALLOWED_TAGS = new Set(['img', 'iframe', 'br', 'Note', 'Tip', 'Warning', 'Info', 'Frame']);
 const YOUTUBE_EMBED = /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\/[A-Za-z0-9_-]+(\?[A-Za-z0-9_=&-]*)?$/;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+// The docs repo owns docs/cookbook/showcase/index.mdx.
+const RESERVED_SLUGS = new Set(['index']);
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
+const IMAGE_SIGNATURES = [
+  [/\.png$/i, (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  [/\.jpe?g$/i, (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))],
+  [/\.gif$/i, (b) => ['GIF87a', 'GIF89a'].includes(b.subarray(0, 6).toString('latin1'))],
+  [/\.webp$/i, (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
+];
 
-function parseFrontmatter(src, errors) {
+export function parseFrontmatter(src, errors) {
+  src = src.replace(/\r\n/g, '\n');
   const m = src.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) { errors.push('missing frontmatter block'); return { fm: {}, body: src }; }
   const fm = {};
@@ -53,10 +65,34 @@ function stripCode(body) {
   return body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
 }
 
-function validateFile(file) {
+// Everything under static/showcase/ is copied into the docs repo, where build
+// scripts read .mdx files and the site loads .css and .js files. Accept raster
+// images only, and no symlinks, including the folders on the way there.
+export function validateStatic(dir = path.join('static', 'showcase')) {
+  const errors = [];
+  if (dir === path.join('static', 'showcase')) {
+    for (const folder of ['docs', path.join('docs', 'showcase'), 'static', dir]) {
+      if (fs.existsSync(folder) && !fs.lstatSync(folder).isDirectory()) errors.push(`${folder}: must be a folder, not a link`);
+    }
+    if (errors.length || !fs.existsSync(dir)) return errors;
+  }
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) errors.push(...validateStatic(full));
+    else if (!entry.isFile()) errors.push(`${full}: must be a regular file, not a link`);
+    else if (entry.name === '.gitkeep') continue;
+    else if (!IMAGE_FILE.test(entry.name)) errors.push(`${full}: only .png, .jpg, .jpeg, .gif, and .webp files are accepted`);
+    else if (!IMAGE_SIGNATURES.find(([extension]) => extension.test(entry.name))[1](fs.readFileSync(full))) errors.push(`${full}: file content does not match its extension`);
+  }
+  return errors;
+}
+
+export function validateFile(file) {
   const errors = [];
   const slug = path.basename(file, '.mdx');
   if (!SLUG.test(slug)) errors.push(`filename must be lowercase letters, digits, and hyphens: ${slug}.mdx`);
+  if (RESERVED_SLUGS.has(slug)) errors.push(`${slug}.mdx is a reserved name; use the project name`);
+  if (!fs.lstatSync(file).isFile()) return [...errors, 'page must be a regular file, not a link'];
 
   const src = fs.readFileSync(file, 'utf8');
   const { fm, body } = parseFrontmatter(src, errors);
@@ -139,6 +175,9 @@ function validateFile(file) {
 async function main() {
   const args = process.argv.slice(2);
   const files = args.length ? args : await glob('docs/showcase/*.mdx');
+  const staticErrors = validateStatic();
+  for (const e of staticErrors) console.error(`❌ ${e}`);
+  if (staticErrors.length) process.exitCode = 1;
   if (files.length === 0) { console.log('No showcase files to validate.'); return; }
 
   let failed = 0;
@@ -159,4 +198,4 @@ async function main() {
   console.log(`\n🎉 ${files.length} showcase file(s) valid.`);
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

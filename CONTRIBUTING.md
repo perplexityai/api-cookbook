@@ -1,15 +1,15 @@
 # Contributing a showcase project
 
-Submit a community showcase page for a project built with the Perplexity Agent API, Search API, Embeddings API, or Decisions API. Maintainers review submissions for the [cookbook gallery](https://docs.perplexity.ai/docs/cookbook).
+Submit a community showcase page for a project built with the Perplexity Agent API, Search API, Context API, Monitor API, Embeddings API, or Decisions API. Maintainers review submissions for the [cookbook gallery](https://docs.perplexity.ai/docs/cookbook).
 
 Tutorials, guides, and runnable examples are authored in the docs, not here. If you have one of those, open an issue describing it and we will route it.
 
 ## Requirements
 
-- Your project uses the Agent API, Search API, Embeddings API, or Decisions API. Sonar-only projects (`/chat/completions`) are not accepted.
+- Your project uses the Agent API, Search API, Context API, Monitor API, Embeddings API, or Decisions API. Sonar-only projects (`/chat/completions`) are not accepted.
 - The project has its own public repository or a live URL. The showcase page describes it and links out; it does not host the code.
 - One MDX file at `docs/showcase/<your-project-slug>.mdx`. Lowercase, hyphens, no spaces.
-- Images are either hosted on https URLs you control or committed under `static/showcase/<your-project-slug>/`.
+- Images are either hosted on https URLs you control or committed under `static/showcase/<your-project-slug>/` as `.png`, `.jpg`, `.jpeg`, `.gif`, or `.webp` files. No other file type is accepted in that folder.
 - No imports, executable expressions, scripts, or embeds other than a YouTube iframe.
 
 ## Two ways to submit
@@ -54,8 +54,8 @@ Your name or handle, and how people can reach you (optional).
 | `title` | yes | Free text, under 60 characters |
 | `description` | yes | One sentence, under 160 characters |
 | `keywords` | yes | 3 to 8 lowercase strings |
-| `products` | yes | One or more of `agent-api`, `search-api`, `embeddings-api`, `decisions-api` |
-| `categories` | no | Any of `finance`, `people`, `sandbox`, `multimodal`, `rag`, `deep-research`, `structured-outputs`, `function-calling`, `streaming`, `memory`, `search-filtering`, `orchestration`, `integrations`, `mcp` |
+| `products` | yes | One or more of `agent-api`, `search-api`, `context-api`, `monitor-api`, `embeddings-api`, `decisions-api` |
+| `categories` | no | Any of `finance`, `people`, `sandbox`, `multimodal`, `rag`, `deep-research`, `code-mode`, `structured-outputs`, `function-calling`, `streaming`, `memory`, `search-filtering`, `orchestration`, `integrations`, `mcp` |
 
 `products` and `categories` drive the filters in the docs gallery. Pick the ones a developer would use to find your project.
 
