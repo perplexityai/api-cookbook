@@ -36,6 +36,8 @@ test('uses parsed tags outside inline code', (t) => {
 test('only accepts supported frame attributes', (t) => {
   const frame = '<iframe src="https://www.youtube.com/embed/demo"';
   assert.equal(validate(t, frame + ' title="Demo" />'), '');
+  assert.equal(validate(t, frame + ' allowfullscreen />'), '');
+  assert.equal(validate(t, frame + ' allowFullScreen />'), '');
   for (const name of ['srcdoc', 'dangerouslySetInnerHTML', 'onLoad', 'unknown']) {
     assert.match(validate(t, frame + ' ' + name + '="example" />'), /attribute not allowed/);
   }

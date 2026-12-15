@@ -61,7 +61,7 @@ export function parseFrontmatter(src, errors) {
   return { fm, body: src.slice(m[0].length) };
 }
 
-const FRAME_ATTRIBUTES = new Set(['src', 'title', 'width', 'height', 'frameBorder', 'allow', 'allowFullScreen', 'loading', 'referrerPolicy']);
+const FRAME_ATTRIBUTES = new Set(['src', 'title', 'width', 'height', 'frameborder', 'allow', 'allowfullscreen', 'loading', 'referrerpolicy']);
 
 function checkBody(body, slug, errors, offsets) {
   const prefix = '/static/showcase/' + slug + '/';
@@ -113,7 +113,7 @@ function checkBody(body, slug, errors, offsets) {
           continue;
         }
         if (seen.has(name) || /^(on|srcdoc$|dangerouslySetInnerHTML$|srcset$)/i.test(name) ||
-            (frame && !FRAME_ATTRIBUTES.has(name))) errors.push('attribute not allowed: ' + name);
+            (frame && !FRAME_ATTRIBUTES.has(name.toLowerCase()))) errors.push('attribute not allowed: ' + name);
         seen.add(name);
         if (frame && name === 'src') {
           if (!YOUTUBE_EMBED.test(value)) errors.push('iframe src must be a YouTube embed URL');

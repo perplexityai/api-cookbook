@@ -20,6 +20,7 @@ test('generated pages accept supported products and reject executable MDX', () =
       ['Categories (pick up to 3)', 'integrations'],
       ['Keywords', 'decisions, choices, comparison'],
       ['What does it do?', '<<script>script>alert(1)<</script>/script> [a](javajavascript:script:alert(1)) [b](data:text/html,x) [c](VBScript:x)\n\n[d]: data:text/html,x\n\nThis project helps a reader compare a fixed set of choices and inspect the resulting recommendation. It presents the alternatives with enough context to understand the outcome and keeps the original question visible beside the result.'],
+      ['YouTube video URL (optional)', 'https://www.youtube.com/watch?v=abcDEF12345'],
       ['How does it use the Perplexity API?', 'The project sends its alternatives to the Decisions API and displays the returned decision. It handles unsuccessful requests and lets the reader review the recommendation before acting on it.'],
     ].map(([label, value]) => `### ${label}\n\n${value}`).join('\n\n');
     const generated = spawnSync(process.execPath, [path.join(scripts, 'showcase-from-issue.js')], {
@@ -33,6 +34,7 @@ test('generated pages accept supported products and reject executable MDX', () =
     const source = fs.readFileSync(file, 'utf8');
     assert.match(source, /products: \[decisions-api\]/);
     assert.doesNotMatch(source, /<script|javascript:|data:|vbscript:/i);
+    assert.match(source, /<iframe src="https:\/\/www\.youtube\.com\/embed\/abcDEF12345"/);
     const accepted = validate();
     assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
     fs.writeFileSync(file, source.replace('[decisions-api]', '[context-api, monitor-api]').replace('[integrations]', '[code-mode]').replace(/\n/g, '\r\n'));
