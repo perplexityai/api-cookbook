@@ -1,6 +1,6 @@
 # Perplexity API Cookbook: Community Showcase
 
-Built something with the [Perplexity Agent API](https://docs.perplexity.ai/docs/agent-api/quickstart), [Search API](https://docs.perplexity.ai/docs/search/quickstart), Embeddings API, or Decisions API? This is where you submit it. Accepted projects appear in the [cookbook gallery on docs.perplexity.ai](https://docs.perplexity.ai/docs/cookbook) under Showcase.
+Built something with the [Perplexity Agent API](https://docs.perplexity.ai/docs/agent-api/quickstart), [Search API](https://docs.perplexity.ai/docs/search/quickstart), Context API, Monitor API, Embeddings API, or Decisions API? This is where you submit it. Accepted projects appear in the [cookbook gallery on docs.perplexity.ai](https://docs.perplexity.ai/docs/cookbook) under Showcase.
 
 ## What this repo is for
 
@@ -12,7 +12,7 @@ Current tutorials, guides, and runnable examples are maintained in the docs. To 
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) to submit a project with a public repository or live URL. Merging a submission and publishing it in the docs gallery are separate steps.
 
-Projects must use the Agent API, Search API, Embeddings API, or Decisions API. The Sonar API (`/chat/completions`) is deprecated and Sonar-only projects are not accepted. If you are still on Sonar, start with the [migration guide](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview).
+Projects must use the Agent API, Search API, Context API, Monitor API, Embeddings API, or Decisions API. The Sonar API (`/chat/completions`) is deprecated and Sonar-only projects are not accepted. If you are still on Sonar, start with the [migration guide](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview).
 
 ## What happened to the examples in this repo?
 
