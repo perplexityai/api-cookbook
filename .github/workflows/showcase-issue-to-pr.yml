@@ -81,7 +81,8 @@ jobs:
           AUTHOR: ${{ github.event.issue.user.login }}
         run: |
           set -euo pipefail
-          branch="showcase/${SLUG}"
+          # One branch for each issue, so two submissions with the same slug stay apart.
+          branch="showcase/${ISSUE}-${SLUG}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
