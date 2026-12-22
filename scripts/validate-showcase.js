@@ -38,6 +38,14 @@ const IMAGE_SIGNATURES = [
   [/\.webp$/i, (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
 ];
 
+// Strips quotes only when one pair of the same quote wraps the whole value,
+// then undoes that style's YAML escape. Any other value stays as written.
+function unquote(value) {
+  if (/^"(?:[^"\\]|\\.)*"$/.test(value)) return value.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  if (/^'(?:[^']|'')*'$/.test(value)) return value.slice(1, -1).replace(/''/g, "'");
+  return value;
+}
+
 export function parseFrontmatter(src, errors) {
   src = src.replace(/\r\n/g, '\n');
   const m = src.match(/^---\n([\s\S]*?)\n---\n/);
@@ -52,9 +60,11 @@ export function parseFrontmatter(src, errors) {
     const [, key, valueRaw] = kv;
     let value = valueRaw.trim();
     if (value.startsWith('[') && value.endsWith(']')) {
-      value = value.slice(1, -1).split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+      // An item is one quoted value, which may hold a comma, or the text up to the next comma.
+      const items = value.slice(1, -1).match(/\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')\s*(?=,|$)|[^,]+/g) ?? [];
+      value = items.map((s) => unquote(s.trim())).filter(Boolean);
     } else {
-      value = value.replace(/^['"]|['"]$/g, '');
+      value = unquote(value);
     }
     fm[key] = value;
   }

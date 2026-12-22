@@ -133,3 +133,31 @@ test('only validated pages and images reach the docs repo', () => {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('keeps quotes that are part of a metadata value', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'prepare-docs-showcase-'));
+  try {
+    const cookbook = path.join(directory, 'cookbook');
+    const docs = path.join(directory, 'docs');
+    fs.mkdirSync(path.join(cookbook, 'docs', 'showcase'), { recursive: true });
+    fs.writeFileSync(path.join(cookbook, page), [
+      '---', 'title: The "Morning Brief"', "description: 'Editor''s choice'",
+      'keywords: [news, "say \\"hi\\"", \'it\'\'s\', "C:\\\\temp", "search, web"]', 'products: [agent-api]', '---', '', body[7], '',
+    ].join('\n'));
+    git(cookbook, '2026-03-01T00:00:00Z', 'init', '-q', '-b', 'main');
+    git(cookbook, '2026-03-01T00:00:00Z', 'add', '.');
+    git(cookbook, '2026-03-01T00:00:00Z', 'commit', '-q', '-m', 'Add page');
+
+    const prepared = spawnSync(process.execPath, [script, cookbook, docs], { encoding: 'utf8' });
+    assert.equal(prepared.status, 0, prepared.stderr);
+    const lines = fs.readFileSync(path.join(docs, 'docs', 'cookbook', 'showcase', 'demo.mdx'), 'utf8').split('\n');
+    // Each emitted value is a double-quoted YAML scalar, which the docs parser reads as this text.
+    assert.deepEqual(lines.slice(1, 4), [
+      'title: "The \\"Morning Brief\\""',
+      'description: "Editor\'s choice"',
+      'keywords: ["news", "say \\"hi\\"", "it\'s", "C:\\\\temp", "search, web"]',
+    ]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
