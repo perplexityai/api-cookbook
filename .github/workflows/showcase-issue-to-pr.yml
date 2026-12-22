@@ -89,9 +89,12 @@ jobs:
           git commit -m "Add showcase: ${SLUG}
 
           Generated from issue #${ISSUE} submitted by @${AUTHOR}."
-          # The checkout has main only, so name the commit the lease expects.
-          # A bare --force-with-lease rejects the push when the branch exists.
+          # Replace the branch only when its tip is the one commit this workflow
+          # writes, and only if that tip is still there when the push lands.
           remote_sha=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+          if [ -n "$remote_sha" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$remote_sha" --jq '.commit | .author.name + "/" + .committer.name')" != "github-actions[bot]/github-actions[bot]" ]; then
+            echo "::error::$branch has edits this workflow did not make. Delete the branch to generate the page again."; exit 1
+          fi
           git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "$branch"
 
           if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -q '^0$'; then
