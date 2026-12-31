@@ -1,0 +1,25 @@
+---
+title: Verbatim Compaction for Claude Code
+description: A Claude Code plugin that compacts long coding sessions by removing old tool calls and results that a decider model says are no longer needed.
+keywords: [claude-code, context-compaction, coding-agents, hooks]
+products: [decisions-api]
+categories: [memory, integrations]
+---
+
+**Verbatim Compaction** is a Claude Code plugin that shortens a long coding session without writing a summary. It removes old tool calls and tool results that are no longer needed. The messages and tool results that stay are word for word.
+
+It is an MIT-licensed port of [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction), which uses a different model provider.
+
+## How it uses the Perplexity API
+
+On each compaction, the plugin sends the session history to the Decisions API with `pplx-decider-v1.3`. Tool outputs are left out; only their size and status are sent. For each older tool call it asks two `noul` questions: does the call still matter, and is its full output still needed? Many calls fit in one request.
+
+The scores decide whether a call stays, keeps only the start of its output, or is removed. If the request fails or the cut is too small, Claude Code's built-in summary runs instead.
+
+## Try it
+
+The code, install steps, and privacy notes are at [github.com/romankhadka/verbatim-compaction](https://github.com/romankhadka/verbatim-compaction). You need Claude Code and a Perplexity API key.
+
+## Built by
+
+[Roman Khadka](https://github.com/romankhadka)
